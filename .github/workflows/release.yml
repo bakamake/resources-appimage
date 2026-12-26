@@ -1,0 +1,33 @@
+name: Release
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y distrobox podman uidmap
+          distrobox create -n archbox -i archlinux:latest --yes
+      - run: |
+          git clone https://github.com/pkgforge-dev/Anylinux-AppImages ../Anylinux-AppImages
+          ./build-resources.sh
+      - run: |
+          image=$(ls Resources-*-x86_64.AppImage | head -1)
+          tag=${image#Resources-}
+          tag=v${tag%-x86_64.AppImage}
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$image" --clobber
+          else
+            gh release create "$tag" "$image" --title "$tag"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
